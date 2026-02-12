@@ -130,6 +130,43 @@
       // ========== BroadcastChannel ==========
       const channel = new BroadcastChannel("lyrics_channel");
 
+      // ========== Playback State ==========
+      let activePlayback = { eventIndex: null, slideIndex: null };
+
+      // ========== Playback Controls ==========
+      function setActiveSlide(eIdx, sIdx) {
+        if (!events[eIdx] || !events[eIdx].slides[sIdx]) return;
+        
+        activePlayback = { eventIndex: eIdx, slideIndex: sIdx };
+        sendSlide(events[eIdx].slides[sIdx]);
+        
+        // Re-render to show "live" status and controls, and expand the active event
+        renderEvents();
+      }
+
+      function nextSlide() {
+        if (activePlayback.eventIndex === null) return;
+        const { eventIndex, slideIndex } = activePlayback;
+        const event = events[eventIndex];
+        if (slideIndex < event.slides.length - 1) {
+          setActiveSlide(eventIndex, slideIndex + 1);
+        }
+      }
+
+      function prevSlide() {
+        if (activePlayback.eventIndex === null) return;
+        const { eventIndex, slideIndex } = activePlayback;
+        if (slideIndex > 0) {
+          setActiveSlide(eventIndex, slideIndex - 1);
+        }
+      }
+
+      function stopPlayback() {
+        activePlayback = { eventIndex: null, slideIndex: null };
+        channel.postMessage({ line: 'Ready...' });
+        renderEvents();
+      }
+
       // ========== Load data ==========
       let events = JSON.parse(localStorage.getItem("events")) || [];
       let backgrounds = JSON.parse(localStorage.getItem("backgrounds")) || [];
@@ -259,29 +296,70 @@
 
         events.forEach((event, eIdx) => {
           const eventCard = document.createElement("div");
-          eventCard.className = "bg-white/80 backdrop-blur-sm rounded-2xl border border-slate-200 p-6 shadow-md hover:shadow-lg transition";
+          eventCard.id = `event-card-${eIdx}`;
+          eventCard.className = "bg-white/80 backdrop-blur-sm rounded-2xl border border-slate-200 p-6 shadow-md hover:shadow-lg transition-all duration-200";
 
           // header with event name + indicator
           const headerDiv = document.createElement("div");
-          headerDiv.className = "flex items-center justify-between mb-5";
-          headerDiv.innerHTML = `<div class="flex items-center gap-2.5">
-            <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
-            <h3 class="text-xl font-semibold text-slate-800">${escapeHTML(event.name)}</h3>
-            <span class="bg-slate-100 text-slate-600 text-xs px-3 py-1.5 rounded-full border border-slate-200/60">${event.slides.length} slides</span>
-          </div>`;
+          headerDiv.className = "flex items-center justify-between cursor-pointer";
+          headerDiv.onclick = () => {
+            eventCard.querySelector('.event-content').classList.toggle('hidden');
+            eventCard.classList.toggle('is-expanded');
+            // Ensure the chevron rotates
+            const icon = headerDiv.querySelector('svg.transition-transform');
+            if (icon) icon.parentElement.parentElement.classList.toggle('is-expanded');
+          };
+
+          const headerLeft = document.createElement('div');
+          headerLeft.className = "flex items-center gap-3 flex-grow min-w-0"; // For flexbox truncation
+          headerLeft.innerHTML = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-slate-400 transition-transform duration-200 flex-shrink-0"><path d="m9 18 6-6-6-6"></path></svg>
+            <div class="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0"></div>
+            <h3 class="text-xl font-semibold text-slate-800 truncate" title="${escapeHTML(event.name)}">${escapeHTML(event.name)}</h3>
+            <span class="bg-slate-100 text-slate-600 text-xs px-3 py-1.5 rounded-full border border-slate-200/60 flex-shrink-0">${event.slides.length} slides</span>
+          `;
+
+          const headerRight = document.createElement('div');
+          headerRight.className = 'flex items-center gap-1.5 flex-shrink-0';
+          if (activePlayback.eventIndex === eIdx) {
+            headerRight.innerHTML = `
+              <span class="text-xs bg-green-100 text-green-800 px-3 py-1 rounded-full font-medium border border-green-200 hidden sm:inline">Live</span>
+              <button title="Previous slide (Left arrow)" onclick="event.stopPropagation(); prevSlide();" class="p-2 rounded-lg hover:bg-slate-200 transition-colors disabled:opacity-40 disabled:cursor-not-allowed" ${activePlayback.slideIndex === 0 ? 'disabled' : ''}>
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"></path></svg>
+              </button>
+              <button title="Next slide (Right arrow)" onclick="event.stopPropagation(); nextSlide();" class="p-2 rounded-lg hover:bg-slate-200 transition-colors disabled:opacity-40 disabled:cursor-not-allowed" ${activePlayback.slideIndex >= event.slides.length - 1 ? 'disabled' : ''}>
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"></path></svg>
+              </button>
+              <button title="Stop presentation (Esc)" onclick="event.stopPropagation(); stopPlayback();" class="p-2 rounded-lg hover:bg-rose-100 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="#ef4444" stroke="#ef4444" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>
+              </button>
+            `;
+          }
+
+          headerDiv.appendChild(headerLeft);
+          headerDiv.appendChild(headerRight);
+
+          const contentWrap = document.createElement('div');
+          const isExpanded = activePlayback.eventIndex === eIdx;
+          contentWrap.className = `event-content pt-5 ${isExpanded ? '' : 'hidden'}`;
+          if (isExpanded) eventCard.classList.add('is-expanded');
 
           // slides area
           const slidesWrap = document.createElement("div");
-          slidesWrap.className = "flex flex-wrap gap-3 mb-5";
+          slidesWrap.className = "flex flex-wrap gap-3";
 
           event.slides.forEach((slide, sIdx) => {
             const slideItem = document.createElement("div");
             slideItem.className = "group relative rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white p-0.5 transition-all hover:border-blue-300 shadow-sm flex items-stretch";
 
+            if (activePlayback.eventIndex === eIdx && activePlayback.slideIndex === sIdx) {
+              slideItem.className += ' border-blue-500 ring-2 ring-blue-400/80 bg-blue-50';
+            }
+
             const sendBtn = document.createElement("button");
             sendBtn.innerHTML = `<div class="flex items-center gap-1.5 px-4 py-2.5 rounded-l-xl bg-white text-slate-700 font-medium text-sm max-w-[200px] truncate">${slide}</div>`;
             sendBtn.className = "slide-btn hover:bg-blue-50 rounded-l-xl transition flex-1";
-            sendBtn.onclick = (e) => { e.stopPropagation(); sendSlide(slide); };
+            sendBtn.onclick = (e) => { e.stopPropagation(); setActiveSlide(eIdx, sIdx); };
 
             const editBtn = document.createElement("button");
             editBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4b5563" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5 20 7l-9 9H7v-4l9-9z"></path></svg>`;
@@ -302,7 +380,7 @@
 
           // action buttons: +Add slide & delete event
           const actions = document.createElement("div");
-          actions.className = "flex flex-wrap items-center justify-between gap-4 mt-2";
+          actions.className = "flex flex-wrap items-center justify-between gap-4 mt-5 border-t border-slate-200 pt-5";
 
           const addSlideBtn = document.createElement("button");
           addSlideBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg> Add slide`;
@@ -317,11 +395,22 @@
           actions.appendChild(addSlideBtn);
           actions.appendChild(delEventBtn);
 
+          contentWrap.appendChild(slidesWrap);
+          contentWrap.appendChild(actions);
+
           eventCard.appendChild(headerDiv);
-          eventCard.appendChild(slidesWrap);
-          eventCard.appendChild(actions);
+          eventCard.appendChild(contentWrap);
           container.appendChild(eventCard);
         });
+
+        // Add a little CSS for the expansion arrow
+        const styleId = 'accordion-style';
+        if (!document.getElementById(styleId)) {
+          const style = document.createElement('style');
+          style.id = styleId;
+          style.textContent = `.is-expanded > .cursor-pointer svg.transition-transform { transform: rotate(90deg); }`;
+          document.head.appendChild(style);
+        }
       }
 
       // ========== render backgrounds ==========
@@ -376,6 +465,27 @@
       window.renderBackgrounds = renderBackgrounds;
       renderEvents();
       renderBackgrounds();
+
+      // ========== Keyboard Listeners for Playback ==========
+      document.addEventListener('keydown', e => {
+        // Do not interfere with text input in the editor or event name input
+        const activeEl = document.activeElement;
+        if (activeEl && (activeEl.id === 'editor' || activeEl.id === 'eventName' || activeEl.isContentEditable)) {
+          return;
+        }
+        if (activePlayback.eventIndex !== null) {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            nextSlide();
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            prevSlide();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            stopPlayback();
+          }
+        }
+      });
 
       // manually expose events length for template literal
       window.events = events; // for span count
