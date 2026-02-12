@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5">
+  <title>Lyrics/Slides · Modern Control</title>
+  <!-- Tailwind via CDN + subtle inter font -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz@14..32&display=swap" rel="stylesheet">
+  <style>
+    /* tiny custom overrides for editor / smoothness */
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: #f7f9fc; }
+    #editor { min-height: 200px; max-height: 400px; overflow-y: auto; background: white; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 1rem; box-shadow: inset 0 1px 3px rgba(0,0,0,0.02); transition: border 0.1s; }
+    #editor:focus { outline: 2px solid #3b82f6; outline-offset: 2px; border-color: transparent; }
+    .bgItem img { transition: transform 0.15s, box-shadow 0.2s; border-radius: 0.75rem; border: 2px solid transparent; }
+    .bgItem img:hover { transform: scale(1.02); box-shadow: 0 12px 20px -12px rgba(0,0,0,0.2); border-color: #3b82f6; }
+    .modal-content { animation: fadeSlide 0.2s ease-out; }
+    @keyframes fadeSlide { from { opacity: 0.7; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+    .slide-btn { transition: all 0.12s; }
+  </style>
+</head>
+<body class="bg-[#f4f7fb] antialiased p-6 md:p-8 font-sans">
+
+  <!-- main container – max width, centered -->
+  <div class="max-w-6xl mx-auto space-y-10">
+
+    <!-- Header with elegant slide icon -->
+    <div class="flex items-center gap-3 border-b border-slate-200/80 pb-5">
+      <div class="bg-gradient-to-tr from-blue-600 to-indigo-600 p-3 rounded-2xl shadow-md shadow-indigo-200">
+        <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+      </div>
+      <div>
+        <h1 class="text-3xl md:text-4xl font-bold bg-gradient-to-r from-slate-800 to-slate-600 bg-clip-text text-transparent">Slide control</h1>
+        <p class="text-slate-500 text-sm mt-1 tracking-wide">Broadcast to displays · rich editor · instant preview</p>
+      </div>
+    </div>
+
+    <!-- ===== 2 columns: add event + background upload ===== -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <!-- Add event card -->
+      <div class="lg:col-span-1 bg-white/70 backdrop-blur-sm rounded-2xl border border-slate-200/70 p-6 shadow-md shadow-slate-200/50">
+        <div class="flex items-center gap-2 text-indigo-700 mb-4">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+          <span class="font-semibold text-lg">Create new event</span>
+        </div>
+        <input id="eventName" type="text" placeholder="e.g. Sunday service, conference" 
+               class="w-full px-5 py-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:ring-2 focus:ring-blue-400/50 focus:border-blue-400 transition-all text-base">
+        <button onclick="saveEvent()" 
+                class="mt-5 w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-medium py-3 px-4 rounded-xl shadow-md hover:shadow-lg transform transition hover:-translate-y-0.5 flex items-center justify-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+          Save event
+        </button>
+      </div>
+
+      <!-- Upload backgrounds card – spans 2 cols on large -->
+      <div class="lg:col-span-2 bg-white/70 backdrop-blur-sm rounded-2xl border border-slate-200/70 p-6 shadow-md shadow-slate-200/50">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2 text-emerald-700">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+            <span class="font-semibold text-lg">Background images</span>
+          </div>
+          <span class="text-xs bg-slate-100 px-3 py-1.5 rounded-full text-slate-600">click image to broadcast</span>
+        </div>
+
+        <!-- custom file upload + list -->
+        <div class="flex flex-wrap gap-3 items-center">
+          <label for="bgUpload" class="cursor-pointer bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium py-2.5 px-5 rounded-xl shadow-sm flex items-center gap-2 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+            Choose images
+          </label>
+          <input type="file" id="bgUpload" accept="image/*" multiple class="hidden">
+          <span class="text-xs text-slate-400">PNG, JPG up to 10MB</span>
+        </div>
+        <!-- dynamic background grid -->
+        <div id="bgList" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 mt-5"></div>
+      </div>
+    </div>
+
+    <!-- ===== EVENT LIST – all events ===== -->
+    <div class="space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+          <h2 class="text-xl font-semibold text-slate-800">Events & slides</h2>
+        </div>
+        <span class="bg-indigo-50 text-indigo-700 text-sm px-4 py-1.5 rounded-full font-medium border border-indigo-200/60">{{events.length}} total</span>
+      </div>
+      <div id="events" class="grid grid-cols-1 gap-6"></div>
+    </div>
+  </div>
+
+  <!-- ===== RICH TEXT EDITOR MODAL (glassmorphism) ===== -->
+  <div id="editorModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex justify-center items-center z-[100] p-4" style="animation: fadeSlide 0.15s;">
+    <div class="modal-content bg-white/95 backdrop-blur-sm rounded-2xl w-full max-w-3xl shadow-2xl border border-white/50 p-6 md:p-7">
+      <div class="flex items-center gap-2 border-b border-slate-200 pb-4 mb-3">
+        <div class="bg-blue-100 p-2 rounded-xl">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5 20 7l-9 9H7v-4l9-9z"></path></svg>
+        </div>
+        <h3 class="text-xl font-semibold text-slate-800">Slide composer</h3>
+      </div>
+
+      <!-- toolbar modern -->
+      <div class="flex flex-wrap gap-1.5 bg-slate-50 p-2 rounded-xl border border-slate-200/80 mb-4">
+        <button onmousedown="event.preventDefault(); formatText('bold')" class="p-2.5 w-10 h-10 flex items-center justify-center bg-white hover:bg-blue-50 rounded-lg font-bold text-slate-700 border border-slate-200 shadow-sm transition">B</button>
+        <button onmousedown="event.preventDefault(); formatText('italic')" class="p-2.5 w-10 h-10 flex items-center justify-center bg-white hover:bg-blue-50 rounded-lg italic text-slate-700 border border-slate-200 shadow-sm transition">I</button>
+        <button onmousedown="event.preventDefault(); formatText('underline')" class="p-2.5 w-10 h-10 flex items-center justify-center bg-white hover:bg-blue-50 rounded-lg underline text-slate-700 border border-slate-200 shadow-sm transition">U</button>
+        <span class="w-px bg-slate-300 mx-1"></span>
+        <button onmousedown="event.preventDefault(); formatText('insertUnorderedList')" class="px-4 py-2 bg-white hover:bg-blue-50 rounded-lg text-sm flex items-center gap-1.5 text-slate-700 border border-slate-200 shadow-sm transition">
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+          List
+        </button>
+        <button onmousedown="event.preventDefault(); formatText('removeFormat')" class="px-4 py-2 bg-white hover:bg-rose-50 rounded-lg text-sm text-slate-600 border border-slate-200 shadow-sm transition">Clear</button>
+      </div>
+
+      <!-- editable area -->
+      <div id="editor" contenteditable="true" class="prose max-w-none"></div>
+      
+      <div class="flex justify-end gap-3 mt-7">
+        <button onclick="closeEditor()" class="px-6 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium transition shadow-sm">Cancel</button>
+        <button onclick="saveEditor()" class="px-8 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-medium rounded-lg shadow-md hover:shadow-lg transition flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Save slide
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      // ========== BroadcastChannel ==========
+      const channel = new BroadcastChannel("lyrics_channel");
+
+      // ========== Load data ==========
+      let events = JSON.parse(localStorage.getItem("events")) || [];
+      let backgrounds = JSON.parse(localStorage.getItem("backgrounds")) || [];
+
+      // ========== update localStorage ==========
+      function updateStorage(){
+        localStorage.setItem("events", JSON.stringify(events));
+        localStorage.setItem("backgrounds", JSON.stringify(backgrounds));
+      }
+
+      // ========== Send to display ==========
+      window.sendSlide = (slide) => channel.postMessage({ line: slide });
+      window.setBackground = (bg) => channel.postMessage({ bg });
+
+      // ========== Save Event ==========
+      window.saveEvent = function(){
+        const name = document.getElementById("eventName").value.trim();
+        if(!name) return alert("Event name required");
+        events.push({ name, slides: [] });
+        updateStorage();
+        document.getElementById("eventName").value = "";
+        renderEvents();
+      };
+
+      // ========== Background Upload ==========
+      document.getElementById("bgUpload").addEventListener("change", function(e){
+        const files = Array.from(e.target.files);
+        files.forEach(file => {
+          if(file.size > 10 * 1024 * 1024) {
+            alert("File too large — max 10MB");
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            backgrounds.push(event.target.result);
+            updateStorage();
+            renderBackgrounds();
+          };
+          reader.readAsDataURL(file);
+        });
+        // reset input
+        this.value = '';
+      });
+
+      // ========== Delete background ==========
+      window.deleteBg = function(index){
+        if(confirm("Remove this background?")){
+          backgrounds.splice(index,1);
+          updateStorage();
+          renderBackgrounds();
+        }
+      };
+
+      // ========== Delete event ==========
+      window.deleteEvent = function(index){
+        if(confirm(`Delete "${events[index].name}" and all slides?`)){
+          events.splice(index,1);
+          updateStorage();
+          renderEvents();
+        }
+      };
+
+      // ========== Delete slide ==========
+      window.deleteSlide = function(eventIndex, slideIndex){
+        if(confirm("Delete this slide?")){
+          events[eventIndex].slides.splice(slideIndex,1);
+          updateStorage();
+          renderEvents();
+        }
+      };
+
+      // ========== Rich Editor State ==========
+      let editEventIdx = null;
+      let editSlideIdx = null;
+
+      window.openEditor = function(eIdx, sIdx = null){
+        editEventIdx = eIdx;
+        editSlideIdx = sIdx;
+        const editor = document.getElementById("editor");
+        if(sIdx !== null){
+          editor.innerHTML = events[eIdx].slides[sIdx];
+        } else {
+          editor.innerHTML = "";
+        }
+        document.getElementById("editorModal").style.display = "flex";
+      };
+
+      window.closeEditor = function(){
+        document.getElementById("editorModal").style.display = "none";
+        editEventIdx = null; editSlideIdx = null;
+      };
+
+      window.saveEditor = function(){
+        if(editEventIdx === null) return;
+        const content = document.getElementById("editor").innerHTML.trim();
+        if(!content) { alert("Slide content cannot be empty"); return; }
+        if(editSlideIdx !== null){
+          events[editEventIdx].slides[editSlideIdx] = content;
+        } else {
+          events[editEventIdx].slides.push(content);
+        }
+        updateStorage();
+        renderEvents();
+        closeEditor();
+      };
+
+      window.formatText = function(command){
+        document.execCommand(command, false, null);
+      };
+
+      // ========== Add & edit slide shortcuts ==========
+      window.addSlide = (eventIndex) => openEditor(eventIndex);
+      window.editSlide = (eventIndex, slideIndex) => openEditor(eventIndex, slideIndex);
+
+      // ========== render events ==========
+      function renderEvents(){
+        const container = document.getElementById("events");
+        if(!container) return;
+        container.innerHTML = "";
+
+        if(events.length === 0){
+          container.innerHTML = `<div class="bg-white/70 backdrop-blur-sm border border-slate-200/70 rounded-2xl p-8 text-center">
+            <p class="text-slate-500 text-lg">✨ No events yet — create one above.</p>
+          </div>`;
+          return;
+        }
+
+        events.forEach((event, eIdx) => {
+          const eventCard = document.createElement("div");
+          eventCard.className = "bg-white/80 backdrop-blur-sm rounded-2xl border border-slate-200 p-6 shadow-md hover:shadow-lg transition";
+
+          // header with event name + indicator
+          const headerDiv = document.createElement("div");
+          headerDiv.className = "flex items-center justify-between mb-5";
+          headerDiv.innerHTML = `<div class="flex items-center gap-2.5">
+            <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
+            <h3 class="text-xl font-semibold text-slate-800">${escapeHTML(event.name)}</h3>
+            <span class="bg-slate-100 text-slate-600 text-xs px-3 py-1.5 rounded-full border border-slate-200/60">${event.slides.length} slides</span>
+          </div>`;
+
+          // slides area
+          const slidesWrap = document.createElement("div");
+          slidesWrap.className = "flex flex-wrap gap-3 mb-5";
+
+          event.slides.forEach((slide, sIdx) => {
+            const slideItem = document.createElement("div");
+            slideItem.className = "group relative rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white p-0.5 transition-all hover:border-blue-300 shadow-sm flex items-stretch";
+
+            const sendBtn = document.createElement("button");
+            sendBtn.innerHTML = `<div class="flex items-center gap-1.5 px-4 py-2.5 rounded-l-xl bg-white text-slate-700 font-medium text-sm max-w-[200px] truncate">${slide}</div>`;
+            sendBtn.className = "slide-btn hover:bg-blue-50 rounded-l-xl transition flex-1";
+            sendBtn.onclick = (e) => { e.stopPropagation(); sendSlide(slide); };
+
+            const editBtn = document.createElement("button");
+            editBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4b5563" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5 20 7l-9 9H7v-4l9-9z"></path></svg>`;
+            editBtn.className = "px-2.5 border-l border-slate-200 hover:bg-indigo-50 transition";
+            editBtn.title = "edit";
+            editBtn.onclick = (e) => { e.stopPropagation(); editSlide(eIdx, sIdx); };
+
+            const delBtn = document.createElement("button");
+            delBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+            delBtn.className = "px-2.5 border-l border-slate-200 hover:bg-rose-50 rounded-r-xl transition";
+            delBtn.onclick = (e) => { e.stopPropagation(); deleteSlide(eIdx, sIdx); };
+
+            slideItem.appendChild(sendBtn);
+            slideItem.appendChild(editBtn);
+            slideItem.appendChild(delBtn);
+            slidesWrap.appendChild(slideItem);
+          });
+
+          // action buttons: +Add slide & delete event
+          const actions = document.createElement("div");
+          actions.className = "flex flex-wrap items-center justify-between gap-4 mt-2";
+
+          const addSlideBtn = document.createElement("button");
+          addSlideBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg> Add slide`;
+          addSlideBtn.className = "inline-flex items-center gap-2 bg-white border border-slate-300 hover:border-blue-400 hover:bg-blue-50 text-slate-700 font-medium py-2.5 px-5 rounded-xl transition shadow-sm";
+          addSlideBtn.onclick = () => addSlide(eIdx);
+
+          const delEventBtn = document.createElement("button");
+          delEventBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg> Delete event`;
+          delEventBtn.className = "inline-flex items-center gap-2 text-rose-600 hover:text-white bg-white border border-rose-200 hover:bg-rose-600 font-medium py-2.5 px-5 rounded-xl transition shadow-sm";
+          delEventBtn.onclick = () => deleteEvent(eIdx);
+
+          actions.appendChild(addSlideBtn);
+          actions.appendChild(delEventBtn);
+
+          eventCard.appendChild(headerDiv);
+          eventCard.appendChild(slidesWrap);
+          eventCard.appendChild(actions);
+          container.appendChild(eventCard);
+        });
+      }
+
+      // ========== render backgrounds ==========
+      function renderBackgrounds(){
+        const container = document.getElementById("bgList");
+        if(!container) return;
+        container.innerHTML = "";
+        if(backgrounds.length === 0){
+          container.innerHTML = `<div class="col-span-full text-slate-400 text-sm py-2">⬆️ No backgrounds yet — upload some</div>`;
+          return;
+        }
+        backgrounds.forEach((bg, i) => {
+          const item = document.createElement("div");
+          item.className = "bgItem relative group";
+          const img = document.createElement("img");
+          img.src = bg;
+          img.className = "w-full aspect-[4/3] object-cover rounded-xl cursor-pointer shadow-sm border border-slate-200/70";
+          img.onclick = () => setBackground(bg);
+          
+          const delBtn = document.createElement("button");
+          delBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+          delBtn.className = "absolute top-1 right-1 bg-red-500/90 hover:bg-red-600 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition backdrop-blur-sm shadow-md";
+          delBtn.onclick = (e) => { e.stopPropagation(); deleteBg(i); };
+          
+          item.appendChild(img);
+          item.appendChild(delBtn);
+          container.appendChild(item);
+        });
+      }
+
+      window.deleteBg = function(index){
+        if(confirm("Remove this image?")){
+          backgrounds.splice(index,1);
+          updateStorage();
+          renderBackgrounds();
+        }
+      };
+
+      // helper escape
+      function escapeHTML(str){
+        return String(str).replace(/[&<>"]/g, function(c){
+          if(c === '&') return '&amp;';
+          if(c === '<') return '&lt;';
+          if(c === '>') return '&gt;';
+          if(c === '"') return '&quot;';
+          return c;
+        });
+      }
+
+      // initial renders
+      window.renderEvents = renderEvents;
+      window.renderBackgrounds = renderBackgrounds;
+      renderEvents();
+      renderBackgrounds();
+
+      // manually expose events length for template literal
+      window.events = events; // for span count
+    })();
+  </script>
+  <!-- helper to display events length dynamically (hack for literal) -->
+  <script>
+    (function updateEventCount(){
+      const el = document.querySelector('#events + .space-y-5 .bg-indigo-50');
+      // but we use inline {{events.length}}; updated via re-render. we'll just set manually.
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Lyrics Display</title>
+
+  <style>
+    /* =============================
+       FULLSCREEN BODY
+    ============================== */
+    body{
+      margin:0;
+      height:100vh;
+
+      display:flex;
+      justify-content:center;
+      align-items:center;
+
+      background:black;
+      background-size:cover;
+      background-position:center;
+      background-repeat:no-repeat;
+
+      overflow:hidden;
+      font-family:Arial, Helvetica, sans-serif;
+
+      transition: background-image .5s ease;
+    }
+
+    /* =============================
+       DARK OVERLAY (readability)
+    ============================== */
+    body::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      background:rgba(0,0,0,.45);
+      z-index:0;
+    }
+
+    /* =============================
+       LYRIC TEXT
+    ============================== */
+    #lyric{
+      position:relative;
+      z-index:1;
+
+      padding:40px;
+      max-width:90%;
+
+      font-size:70px;
+      font-weight:bold;
+      text-align:center;
+      color:white;
+
+      text-shadow:
+        0 0 10px black,
+        0 0 20px black,
+        0 0 30px black;
+
+      transition: opacity .25s ease;
+    }
+
+    /* small hint text */
+    #hint{
+      position:absolute;
+      bottom:10px;
+      right:15px;
+      font-size:12px;
+      opacity:.4;
+      z-index:2;
+    }
+  </style>
+</head>
+
+
+<body>
+
+<div id="lyric">Ready...</div>
+<div id="hint">Click screen for fullscreen</div>
+
+
+<script>
+/* ==================================
+   BROADCAST CHANNEL (REALTIME SYNC)
+================================== */
+const channel = new BroadcastChannel("lyrics_channel");
+
+const lyricBox = document.getElementById("lyric");
+
+
+/* ==================================
+   SMOOTH TEXT CHANGE
+================================== */
+function setLyric(text){
+  lyricBox.style.opacity = 0;
+
+  setTimeout(()=>{
+    lyricBox.innerHTML = text;
+    lyricBox.style.opacity = 1;
+  },150);
+}
+
+
+/* ==================================
+   LISTEN FROM CONTROL PANEL
+================================== */
+channel.onmessage = (e)=>{
+
+  // update lyric
+  if(e.data.line){
+    setLyric(e.data.line);
+  }
+
+  // update background
+  if(e.data.bg){
+    document.body.style.backgroundImage = `url(${e.data.bg})`;
+  }
+};
+
+
+/* ==================================
+   AUTO FULLSCREEN WHEN CLICKED
+================================== */
+document.body.addEventListener("click", ()=>{
+  if(!document.fullscreenElement){
+    document.documentElement.requestFullscreen();
+  }
+});
+
+
+/* ==================================
+   ESC KEY CLEAR SCREEN (optional)
+================================== */
+document.addEventListener("keydown", e=>{
+  if(e.key === "Escape"){
+    setLyric("Ready...");
+  }
+});
+</script>
+
+
+</body>
+</html>
